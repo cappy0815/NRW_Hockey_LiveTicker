@@ -199,6 +199,8 @@ final class HelpDialog {
 
     // ------------------------------------------------------------------ Changelog
     private static final String[][] CHANGELOG = {
+            {"2.991", "Detailfenster aufgeräumt: Ereignisse als saubere Zeilen (Zeit, grünes TOR bzw. orange Strafe, Team, Spieler), Art der Strafe und Vorlagen grau darunter, Namen nicht mehr in Großbuchstaben\n"
+                    + "Knöpfe Tabelle · Aufstellung · Schließen gleich breit und einzeilig"},
             {"2.99", "Detailfenster: unter jeder Strafe steht, wofür sie gegeben wurde (z. B. Beinstellen, Haken, Stockschlag); "
                     + "auch in der Wecker-Meldung. Das Floating bleibt kompakt"},
             {"2.98", "Optionen › Hervorhebung › „Teams auswählen“: nur einzelne Teams hervorheben (z. B. U13 und U15 statt des ganzen Vereins) – gilt für Listen, „Meine“, Tabellen und Spielersuche\n"
