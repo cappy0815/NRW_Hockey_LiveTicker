@@ -3,8 +3,8 @@
 set -euo pipefail
 
 # >>> Version hier pflegen: landet in App und Dateiname <<<
-VERSION_NAME="2.98"
-VERSION_CODE=42
+VERSION_NAME="2.99"
+VERSION_CODE=43
 
 cd "$(dirname "$0")"
 SDK=/tmp/claude-0/sdk

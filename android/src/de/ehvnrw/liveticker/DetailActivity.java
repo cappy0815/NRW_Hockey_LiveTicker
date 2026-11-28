@@ -221,7 +221,7 @@ public class DetailActivity extends Activity {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < g.events.size(); i++) {
             if (i > 0) sb.append('\n');
-            sb.append(g.events.get(i));
+            sb.append(g.events.get(i).replace(Api.DETAIL_ONLY, "")); // v2.99: inkl. Art der Strafe
         }
         tvEvents.setText(sb.length() == 0 ? "Noch keine Tore oder Strafen" : sb.toString());
     }

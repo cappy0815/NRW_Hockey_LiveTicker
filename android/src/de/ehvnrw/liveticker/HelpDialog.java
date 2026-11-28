@@ -99,7 +99,8 @@ final class HelpDialog {
         item(a, box, "⏱", "Aktualisierung alle 15 Sekunden");
 
         Ui.section(a, box, "Kürzel in der Ereignisliste");
-        item(a, box, "2'", "Strafe mit Minuten; Name in Klammern = abgesessen von");
+        item(a, box, "2'", "Strafe mit Minuten; Name in Klammern = abgesessen von. Im Detailfenster (Floating lange drücken) "
+                + "steht darunter die Art der Strafe, z. B. „Beinstellen“ oder „Spieldauer-Disziplinarstrafe (Faustschläge)“ – auch in der Wecker-Meldung");
         item(a, box, "PP", "Tor in Überzahl (Powerplay)");
         item(a, box, "SH", "Tor in Unterzahl");
         item(a, box, "EN", "Tor ins leere Tor");
@@ -198,6 +199,8 @@ final class HelpDialog {
 
     // ------------------------------------------------------------------ Changelog
     private static final String[][] CHANGELOG = {
+            {"2.99", "Detailfenster: unter jeder Strafe steht, wofür sie gegeben wurde (z. B. Beinstellen, Haken, Stockschlag); "
+                    + "auch in der Wecker-Meldung. Das Floating bleibt kompakt"},
             {"2.98", "Optionen › Hervorhebung › „Teams auswählen“: nur einzelne Teams hervorheben (z. B. U13 und U15 statt des ganzen Vereins) – gilt für Listen, „Meine“, Tabellen und Spielersuche\n"
                     + "Spielplan: dritter Umschalter „Schiris“ mit den Schiedsrichter-Einteilungen\n"
                     + "Hilfe: Link zur Projektseite anklickbar"},

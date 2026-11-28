@@ -679,7 +679,7 @@ public class OverlayService extends Service {
                 int n = Math.min(MAX_EVENTS, game.events.size());
                 for (int i = 0; i < n; i++) {
                     if (i > 0) sb.append('\n');
-                    sb.append(game.events.get(i));
+                    sb.append(floatingLines(game.events.get(i)));
                 }
                 if (game.events.size() > n) sb.append("\n… ").append(game.events.size() - n).append(" weitere");
                 if (game.events.isEmpty()) sb.append(lastGoals < 0 ? "Lade Ereignisse …" : "Noch keine Tore oder Strafen");
@@ -884,5 +884,17 @@ public class OverlayService extends Service {
                 }
             });
         }
+    }
+
+    /** v2.99: Zeilen nur fürs Detailfenster (Art der Strafe) im Floating weglassen */
+    private static String floatingLines(String ev) {
+        if (ev.indexOf(Api.DETAIL_ONLY) < 0) return ev;
+        StringBuilder b = new StringBuilder();
+        for (String l : ev.split("\n")) {
+            if (l.startsWith(Api.DETAIL_ONLY)) continue;
+            if (b.length() > 0) b.append('\n');
+            b.append(l);
+        }
+        return b.toString();
     }
 }

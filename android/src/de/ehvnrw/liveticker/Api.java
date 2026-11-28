@@ -456,8 +456,9 @@ public final class Api {
                 bestPen = m.optInt("gameTime", 0);
                 int min = Math.round(m.optInt("penaltyLength", 0) / 60f);
                 String who = spokenPlayer(m.optJSONObject("offender"));
+                String off = offenceText(m);   // v2.99: Art der Strafe auch in der Wecker-Meldung
                 g.lastPenLong = (who.isEmpty() ? "" : who + "\n") + min + " Minuten · "
-                        + m.optString("gameTimeFormatted", "");
+                        + (off.isEmpty() ? "" : off + " · ") + m.optString("gameTimeFormatted", "");
                 g.lastPenTeam = teamShort;
             }
         }
@@ -519,6 +520,130 @@ public final class Api {
      */
     private static final String INDENT = "      ";
 
+    /**
+     * v2.99: Zeilen, die mit diesem (unsichtbaren) Zeichen beginnen, zeigt nur das Detailfenster (Stufe 4) –
+     * das Floating (Stufe 3) lässt sie weg, damit es kompakt bleibt. Genutzt für die Art der Strafe.
+     */
+    static final String DETAIL_ONLY = "\u200B";
+
+    /**
+     * v2.99: Strafcodes (Feld „offence“ im GetGameReport) → deutsche Bezeichnung.
+     * Quelle: BEV-Punktezählerschulung 2025, Abschnitt „IIHF-Codes von Strafen“ (gleiche Codes wie im Spielbericht).
+     * Codes, die dort fehlen, aus der IIHF-/ODF-Codeliste (Olympia 2018, englisch). Unbekannte Codes bleiben wie geliefert.
+     * Am 28.11.2026 in 203 NRW-Spielberichten 36 verschiedene Codes gesehen – alle in dieser Tabelle.
+     */
+    private static final java.util.Map<String, String> OFFENCE = new java.util.HashMap<>();
+
+    static {
+        OFFENCE.put("DIS-N", "Absichtliches Torverschieben");
+        OFFENCE.put("ADJ-E", "Anpassung der Ausrüstung");
+        OFFENCE.put("ALTRC", "Auseinandersetzung");
+        OFFENCE.put("BOARD", "Bandencheck");
+        OFFENCE.put("BENCH", "Bankstrafe");
+        OFFENCE.put("INTRF", "Behinderung");
+        OFFENCE.put("TRIP", "Beinstellen");
+        OFFENCE.put("MOL", "Belästigung Offizieller");
+        OFFENCE.put("ABUSE", "Beleidigung von Spiel-Offiziellen");
+        OFFENCE.put("ATTUDE", "Beschwerde vom Kapitän / Assistenten");
+        OFFENCE.put("P-FRE", "Blockieren des Pucks");
+        OFFENCE.put("BD-CK", "Bodycheck");
+        OFFENCE.put("CLIP", "Check gegen das Knie");
+        OFFENCE.put("CHE-H", "Check gegen Kopf und Nacken");
+        OFFENCE.put("KNEE", "Check mit dem Knie");
+        OFFENCE.put("CHE-B", "Check von hinten");
+        OFFENCE.put("MISC", "Disziplinarstrafe");
+        OFFENCE.put("ELBOW", "Ellenbogencheck");
+        OFFENCE.put("EXC-RP", "Exzessiv hartes Spiel");
+        OFFENCE.put("EX-RP", "Exzessive Härte");
+        OFFENCE.put("FAL-P", "Fallen auf den Puck");
+        OFFENCE.put("FISTI", "Faustschläge");
+        OFFENCE.put("F-OFF", "Fehlerhaftes Anspiel");
+        OFFENCE.put("DAN-E", "Gefährliche Ausrüstung");
+        OFFENCE.put("GR-MI", "Grobes Fehlverhalten");
+        OFFENCE.put("HOOK", "Haken");
+        OFFENCE.put("HOLD", "Halten");
+        OFFENCE.put("HO-MA", "Halten der Maske");
+        OFFENCE.put("P-HOL", "Halten des Pucks");
+        OFFENCE.put("HO-ST", "Halten des Stockes");
+        OFFENCE.put("HAND-P", "Handpass");
+        OFFENCE.put("HANDP", "Handpassen des Pucks");
+        OFFENCE.put("HI-ST", "Hoher Stock");
+        OFFENCE.put("IL-REG", "Illegale Ausrüstung");
+        OFFENCE.put("IL-ST", "Illegaler Schläger");
+        OFFENCE.put("FIGHT", "Kämpfen");
+        OFFENCE.put("H-BUT", "Kopfstoß");
+        OFFENCE.put("CRITIC", "Kritik am Entscheid");
+        OFFENCE.put("MATCH", "Matchstrafe");
+        OFFENCE.put("OBS-L", "Obszöne Sprache");
+        OFFENCE.put("PEN-S", "Penaltyschuss");
+        OFFENCE.put("P-OUT", "Puck unspielbar außerhalb des Spielfeldes");
+        OFFENCE.put("DIVE", "Schwalbe");
+        OFFENCE.put("OTHER", "Sonstiges");
+        OFFENCE.put("GA-MI", "Spieldauer-Disziplinarstrafe");
+        OFFENCE.put("L-BCH", "Spielerbank verlassen");
+        OFFENCE.put("DELAY", "Spielverzögerung");
+        OFFENCE.put("STA-L", "Startaufstellung");
+        OFFENCE.put("CROSS", "Stockcheck");
+        OFFENCE.put("BUT-E", "Stockendenstoß");
+        OFFENCE.put("SLASH", "Stockschlag");
+        OFFENCE.put("TEAM", "Strafe gegen die Mannschaft");
+        OFFENCE.put("T-BCH", "Teamoffizieller verlässt die Spielerbank");
+        OFFENCE.put("GK-PEN", "Torhüterstrafe");
+        OFFENCE.put("KICK", "Treten");
+        OFFENCE.put("ROUGH", "Übertriebene Härte");
+        OFFENCE.put("EQ-INF", "Unerlaubte Ausrüstung");
+        OFFENCE.put("ILL-H", "Unerlaubter Körperangriff");
+        OFFENCE.put("CHARG", "Unerlaubter Körperangriff");
+        OFFENCE.put("CH-PL", "Unkorrekter Spielerwechsel");
+        OFFENCE.put("UN-SP", "Unsportliches Verhalten");
+        OFFENCE.put("UNSP-O", "Vergehen Offizieller");
+        OFFENCE.put("BLOOD", "Verhinderung von Infektionen aufgrund Blutes");
+        OFFENCE.put("TAUNTING", "Verhöhnen");
+        OFFENCE.put("L-PLB", "Verlassen der Spielerbank");
+        OFFENCE.put("L-PEB", "Verlassen der Strafbank");
+        OFFENCE.put("AD-EQ", "Vermessung der Ausrüstung");
+        OFFENCE.put("LA-HI", "Verspäteter Check");
+        OFFENCE.put("ATT-K", "Versuch zu treten");
+        OFFENCE.put("ATT-I", "Versuch zu verletzen");
+        OFFENCE.put("INT-S", "Vorfall mit Zuschauern");
+        OFFENCE.put("TOO-M", "Zu viele Spieler auf dem Eis");
+        OFFENCE.put("SLEW", "Wegziehen der Füße");
+        OFFENCE.put("REFUS", "Weigerung, das Spiel zu beginnen");
+        OFFENCE.put("REFUSE", "Weigerung, das Spiel zu beginnen");
+        OFFENCE.put("THR-P", "Werfen des Pucks");
+        OFFENCE.put("THR-ST", "Werfen des Stockes");
+        OFFENCE.put("THR-S", "Werfen des Stocks");
+        OFFENCE.put("BR-ST", "Zerbrochener Schläger");
+        OFFENCE.put("2NDS", "Zweite große Strafe im Spiel");
+        OFFENCE.put("2ND5", "Zweite große Strafe im Spiel"); // im Spielbericht so geliefert; BEV-Liste schreibt „2NDS“ – Gleichheit ungeprüft
+        OFFENCE.put("SPEAR", "Spearing");
+        OFFENCE.put("GK-INT", "Behinderung des Torhüters");
+        OFFENCE.put("SPIT", "Spitting");
+        OFFENCE.put("CLOS", "Closing hand on puck");
+        OFFENCE.put("EMBEL", "Embellishment");
+        OFFENCE.put("CLIPP", "Clipping");
+        OFFENCE.put("DANG", "Gefährliche Ausrüstung");
+        OFFENCE.put("TEE", "Teeing");
+        OFFENCE.put("TAUNT", "Verhöhnen");
+        OFFENCE.put("PULL", "Pulling hair, helmet, cage");
+        OFFENCE.put("ENG-S", "Engaging with spectators");
+        OFFENCE.put("INJUR", "Injured skater refusing to leave the ice");
+        OFFENCE.put("INCAC", "Incorrect access to or from penalty box");
+        OFFENCE.put("HELM", "Playing without helmet");
+        OFFENCE.put("BITE", "Biting");
+        OFFENCE.put("ILL-ST", "Illegal stick");
+    }
+
+    /** „Beinstellen“; bei Disziplinar-/Spieldauer-/Matchstrafen mit Grund: „Spieldauer-Disziplinarstrafe (Faustschläge)“ */
+    static String offenceText(JSONObject m) {
+        String code = m.isNull("offence") ? "" : m.optString("offence", "").trim();
+        String why = m.isNull("offenceReason") ? "" : m.optString("offenceReason", "").trim();
+        if (code.isEmpty()) return "";
+        String t = OFFENCE.containsKey(code) ? OFFENCE.get(code) : code;
+        if (!why.isEmpty() && !why.equals(code)) t += " (" + (OFFENCE.containsKey(why) ? OFFENCE.get(why) : why) + ")";
+        return t;
+    }
+
     private static void addGoals(List<Ev> ev, JSONArray a, String team) {
         if (a == null) return;
         for (int i = 0; i < a.length(); i++) {
@@ -556,6 +681,8 @@ public final class Api {
             }
             String t = pad(m.optString("gameTimeFormatted", ""), 6) + pad(min + "'", 5)
                     + pad(team, 5) + pad("", 6) + who;
+            String off = offenceText(m);   // v2.99: Art der Strafe als 2. Zeile, nur im Detailfenster
+            if (!off.isEmpty()) t += "\n" + DETAIL_ONLY + INDENT + off;
             ev.add(new Ev(m.optInt("gameTime", 0), 0, t));
         }
     }
