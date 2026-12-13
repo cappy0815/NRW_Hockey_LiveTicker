@@ -53,6 +53,7 @@ final class HelpDialog {
                 + "bei vorgemerkten Spielen auch der Display-Wecker");
         item(a, box, "🟨", "Gelb hinterlegt: hervorgehobene Spiele – alle Teams mit dem Suchbegriff (Standard: Neuss) oder nur die in den Optionen angehakten Teams");
         item(a, box, "↻", "Lädt die Liste sofort neu; sonst automatisch, solange die App offen ist");
+        item(a, box, "🔍", "Suche nach Team, Kürzel, Liga oder Halle – auch ohne Hervorhebung. Zeigt passende Spiele von heute und darunter „Nächste 14 Tage“ (antippen = Steckbrief mit Kalender). ✕ oder „Zurück“ beendet die Suche");
         item(a, box, "🌱", "Sparsam: abgefragt werden nur Ligen, die heute spielen (Statuszeile z. B. „5/28 Ligen“); den Spielplan lädt die App höchstens alle 30 Min.");
         item(a, box, "❓", "Läuft heute nichts mehr, führt „Nächste Spiele anzeigen“ in den Spielplan");
 
@@ -199,6 +200,7 @@ final class HelpDialog {
 
     // ------------------------------------------------------------------ Changelog
     private static final String[][] CHANGELOG = {
+            {"2.992", "Live-Liste: 🔍 Suche nach Team, Kürzel, Liga oder Halle – findet auch Spiele der nächsten 14 Tage, unabhängig von der Hervorhebung"},
             {"2.991", "Detailfenster aufgeräumt: Ereignisse als saubere Zeilen (Zeit, grünes TOR bzw. orange Strafe, Team, Spieler), Art der Strafe und Vorlagen grau darunter, Namen nicht mehr in Großbuchstaben\n"
                     + "Knöpfe Tabelle · Aufstellung · Schließen gleich breit und einzeilig"},
             {"2.99", "Detailfenster: unter jeder Strafe steht, wofür sie gegeben wurde (z. B. Beinstellen, Haken, Stockschlag); "

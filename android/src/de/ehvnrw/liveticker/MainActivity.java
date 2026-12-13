@@ -44,7 +44,13 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService bg = Executors.newFixedThreadPool(4);
-    private final List<Game> games = new ArrayList<>();
+    private final List<Game> games = new ArrayList<>();      // angezeigte Liste (ggf. gefiltert)
+    private final List<Game> allGames = new ArrayList<>();   // v2.992: letzter Stand aus refresh()
+    private LinearLayout searchBar;                           // v2.992: Suche in der Live-Liste
+    private EditText searchIn;
+    private String query = "";
+    private final java.util.HashSet<String> laterIds = new java.util.HashSet<>(); // Treffer an späteren Tagen
+    static final int SEARCH_DAYS = 14;
 
     private TextView status;
     private TextView emptyTxt;
@@ -136,8 +142,73 @@ public class MainActivity extends Activity {
                 refresh(false); // v2.5: Live-Stände immer frisch, Saisonplan aus dem 30-Min.-Speicher
             }
         });
+        // v2.992: 🔍 öffnet ein Suchfeld (Team, Kürzel, Liga, Halle) – auch Spiele der nächsten Tage
+        Button searchBtn = new Button(this);
+        searchBtn.setText("\uD83D\uDD0D");
+        Ui.outline(searchBtn, Ui.DARK);
+        searchBtn.setMinWidth(0);
+        searchBtn.setMinimumWidth(0);
+        searchBtn.setPadding(dp(12), dp(4), dp(12), dp(4));
+        searchBtn.setContentDescription("Suchen");
+        searchBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (searchBar.getVisibility() == View.VISIBLE) closeSearch();
+                else openSearch();
+            }
+        });
+        LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(-2, -2);
+        sbLp.rightMargin = dp(6);
+        bar.addView(searchBtn, sbLp);
         bar.addView(refreshBtn, new LinearLayout.LayoutParams(-2, -2));
         root.addView(bar);
+
+        searchBar = new LinearLayout(this);
+        searchBar.setGravity(Gravity.CENTER_VERTICAL);
+        searchBar.setVisibility(View.GONE);
+        searchIn = new EditText(this);
+        searchIn.setHint("Team, Kürzel, Liga oder Halle");
+        searchIn.setSingleLine(true);
+        searchIn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        searchIn.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        searchIn.addTextChangedListener(new android.text.TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence c, int a, int b, int d) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence c, int a, int b, int d) {
+            }
+
+            @Override
+            public void afterTextChanged(android.text.Editable e) {
+                query = e.toString().trim();
+                applyFilter();
+            }
+        });
+        searchIn.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override
+            public boolean onEditorAction(TextView v, int id, android.view.KeyEvent ev) {
+                hideKeyboard();
+                return true;
+            }
+        });
+        searchBar.addView(searchIn, new LinearLayout.LayoutParams(0, -2, 1f));
+        Button clear = new Button(this);
+        clear.setText("\u2715");
+        Ui.outline(clear, Ui.DARK);
+        clear.setMinWidth(0);
+        clear.setMinimumWidth(0);
+        clear.setPadding(dp(12), dp(4), dp(12), dp(4));
+        clear.setContentDescription("Suche schließen");
+        clear.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                closeSearch();
+            }
+        });
+        searchBar.addView(clear, new LinearLayout.LayoutParams(-2, -2));
+        root.addView(searchBar, new LinearLayout.LayoutParams(-1, -2));
 
         ListView list = new ListView(this);
         adapter = new GameAdapter();
@@ -146,7 +217,8 @@ public class MainActivity extends Activity {
             @Override
             public void onItemClick(AdapterView<?> p, View v, int pos, long id) {
                 Game g = games.get(pos);
-                if (g.type != 2) startTicker(g);
+                if (isLater(g)) GameSheet.show(MainActivity.this, g, null); // v2.992: späterer Tag → Steckbrief
+                else if (g.type != 2) startTicker(g);
             }
         });
         list.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
@@ -351,7 +423,8 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (curTab != T_LIVE) selectTab(T_LIVE); // Zurück führt erst zur Live-Liste
+        if (curTab == T_LIVE && searchBar.getVisibility() == View.VISIBLE) closeSearch(); // v2.992
+        else if (curTab != T_LIVE) selectTab(T_LIVE); // Zurück führt erst zur Live-Liste
         else super.onBackPressed();
     }
 
@@ -599,13 +672,12 @@ public class MainActivity extends Activity {
                             return;
                         }
                         status.setTextColor(Color.DKGRAY);
-                        emptyTxt.setText("Heute läuft kein Spiel mehr.");
                         lastOk = time;
-                        games.clear();
-                        games.addAll(fRes);
-                        adapter.notifyDataSetChanged();
+                        allGames.clear();
+                        allGames.addAll(fRes);
+                        applyFilter();
                         int nLive = 0, nUp = 0, fav = 0;
-                        for (Game g : games) {
+                        for (Game g : allGames) {
                             if (g.type == 0) nLive++;
                             if (g.type == 1) nUp++;
                             if (g.type != 2 && Prefs.isFav(MainActivity.this, g)) fav++;
@@ -671,6 +743,115 @@ public class MainActivity extends Activity {
         return Ui.dp(this, v);
     }
 
+    // ------------------------------------------------------------------ v2.992: Suche
+    private void openSearch() {
+        searchBar.setVisibility(View.VISIBLE);
+        searchIn.requestFocus();
+        android.view.inputmethod.InputMethodManager im =
+                (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (im != null) im.showSoftInput(searchIn, 0);
+    }
+
+    private void closeSearch() {
+        hideKeyboard();
+        searchIn.setText("");   // löst applyFilter() aus
+        searchBar.setVisibility(View.GONE);
+    }
+
+    private void hideKeyboard() {
+        android.view.inputmethod.InputMethodManager im =
+                (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (im != null) im.hideSoftInputFromWindow(searchIn.getWindowToken(), 0);
+    }
+
+    /**
+     * Ohne Suchbegriff: Liste wie bisher. Mit Suchbegriff: passende Spiele von heute (live + „Heute noch“),
+     * darunter passende Spiele der nächsten 14 Tage aus dem Saisonplan-Speicher (keine zusätzliche Abfrage).
+     * Jedes Suchwort muss vorkommen (Team lang/kurz, Liga, Halle); Umlaute egal.
+     */
+    private void applyFilter() {
+        games.clear();
+        if (query.isEmpty()) {
+            games.addAll(allGames);
+            emptyTxt.setText("Heute läuft kein Spiel mehr.");
+            adapter.notifyDataSetChanged();
+            return;
+        }
+        List<String> words = searchWords(query);
+        java.util.HashSet<String> seen = new java.util.HashSet<>();
+        boolean sepToday = false;
+        for (Game g : allGames) {
+            if (g.type == 2 || !matches(g, words)) continue;
+            if (g.type == 1 && !sepToday) {
+                games.add(separator("sep"));
+                sepToday = true;
+            }
+            games.add(g);
+            seen.add(g.id);
+        }
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.set(java.util.Calendar.HOUR_OF_DAY, 0);
+        c.set(java.util.Calendar.MINUTE, 0);
+        c.set(java.util.Calendar.SECOND, 0);
+        c.set(java.util.Calendar.MILLISECOND, 0);
+        c.add(java.util.Calendar.DAY_OF_YEAR, 1);
+        long from = c.getTimeInMillis();                       // ab morgen 0 Uhr (heute steht oben)
+        c.add(java.util.Calendar.DAY_OF_YEAR, SEARCH_DAYS);
+        long to = c.getTimeInMillis();
+        List<Game> later = new ArrayList<>();
+        for (Game s : Api.seasonCached()) {
+            if (s.status != 0 || s.startMs < from || s.startMs >= to || seen.contains(s.id)) continue;
+            if (matches(s, words)) later.add(s);
+        }
+        java.util.Collections.sort(later, new java.util.Comparator<Game>() {
+            @Override
+            public int compare(Game x, Game y) {
+                return x.startMs < y.startMs ? -1 : x.startMs > y.startMs ? 1 : 0;
+            }
+        });
+        if (!later.isEmpty()) games.add(separator("later"));
+        laterIds.clear();
+        for (int i = 0; i < later.size() && i < 50; i++) {
+            games.add(later.get(i));   // Objekt aus dem Saisonplan-Speicher, Kennzeichnung über laterIds
+            laterIds.add(later.get(i).id);
+        }
+        emptyTxt.setText("Kein Spiel mit „" + query + "“ heute oder in den nächsten " + SEARCH_DAYS + " Tagen.");
+        adapter.notifyDataSetChanged();
+    }
+
+    private boolean isLater(Game g) {
+        return !query.isEmpty() && laterIds.contains(g.id);
+    }
+
+    private static Game separator(String id) {
+        Game s = new Game();
+        s.type = 2;
+        s.id = id;
+        return s;
+    }
+
+    /** zwei Schreibweisen: ä→ae und ohne Akzente; nur Buchstaben, Ziffern, Leerzeichen */
+    private static String[] fold(String s) {
+        String l = (s == null ? "" : s).toLowerCase(Locale.GERMANY).replaceAll("[^\\p{L}\\p{N}]+", " ");
+        String a = l.replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss");
+        a = java.text.Normalizer.normalize(a, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        String b = java.text.Normalizer.normalize(l.replace("ß", "ss"), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        return new String[]{" " + a + " ", " " + b + " "};
+    }
+
+    private static List<String> searchWords(String q) {
+        List<String> out = new ArrayList<>();
+        for (String w : fold(q)[0].trim().split(" +")) if (!w.isEmpty()) out.add(w);
+        return out;
+    }
+
+    static boolean matches(Game g, List<String> words) {
+        String[] h = fold(g.homeName + " " + g.awayName + " " + g.homeShort + " " + g.awayShort + " "
+                + g.league + " " + g.arenaShort + " " + g.arenaLong);
+        for (String w : words) if (!h[0].contains(w) && !h[1].contains(w)) return false;
+        return true;
+    }
+
     // ------------------------------------------------------------------ Liste
     private class GameAdapter extends BaseAdapter {
         @Override
@@ -707,7 +888,7 @@ public class MainActivity extends Activity {
         public View getView(int pos, View cv, ViewGroup parent) {
             if (games.get(pos).type == 2) {
                 TextView sep = cv instanceof TextView ? (TextView) cv : new TextView(MainActivity.this);
-                sep.setText("Heute noch");
+                sep.setText("later".equals(games.get(pos).id) ? "Nächste " + SEARCH_DAYS + " Tage" : "Heute noch");
                 sep.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
                 sep.setTypeface(Typeface.DEFAULT_BOLD);
                 sep.setLetterSpacing(0.08f);
@@ -780,9 +961,20 @@ public class MainActivity extends Activity {
             setBackgroundColor(Prefs.isFav(MainActivity.this, g) ? Ui.FAV : Color.TRANSPARENT);
             league.setText(GameSheet.leagueShort(g));
             GameSheet.bindStreamBadge(MainActivity.this, red, g);
-            score.setText(g.type == 1 ? "–" : g.score());
+            score.setText(g.type == 1 || isLater(g) ? "–" : g.score());
             boolean pend = OverlayService.isPending(g.id);
             setAlpha(g.type == 1 && !pend ? 0.55f : 1f);
+            if (isLater(g)) { // v2.992: Suchtreffer an einem späteren Tag
+                teams.setText(g.homeName + "\n" + g.awayName);
+                info.setText(new SimpleDateFormat("EE dd.MM.", Locale.GERMANY).format(new Date(g.startMs))
+                        + " · " + g.phaseText() + (g.arenaShort.isEmpty() ? "" : " · \uD83D\uDCCD " + g.arenaShort)
+                        + GameSheet.streamTag(MainActivity.this, g));
+                info.setTextColor(Color.rgb(0, 110, 190));
+                home.setTeam(g.homeShort, null);
+                away.setTeam(g.awayShort, null);
+                loadLogos(g);
+                return;
+            }
             teams.setText(g.homeName + "\n" + g.awayName);
             boolean pinned = OverlayService.liveGame(g.id) != null;
             String ph = g.phaseText() + (g.type == 1 && !g.arenaShort.isEmpty() ? " · \uD83D\uDCCD " + g.arenaShort : "")
@@ -792,6 +984,10 @@ public class MainActivity extends Activity {
             info.setTextColor(pend ? Color.rgb(200, 110, 0) : Color.rgb(0, 110, 190));
             home.setTeam(g.homeShort, null);
             away.setTeam(g.awayShort, null);
+            loadLogos(g);
+        }
+
+        void loadLogos(final Game g) {
             bg.execute(new Runnable() {
                 @Override
                 public void run() {
